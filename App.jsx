@@ -94,18 +94,11 @@ export default function PA20PerformanceCalculator() {
     const actualVaporPressure = satVaporPressure(dewpoint);
     const maxVaporPressure = satVaporPressure(temperature);
     const relativeHumidity = Math.min(100, (actualVaporPressure / maxVaporPressure) * 100);
-    
-    // 4. Calculate air density ratio (sigma)
-    const seaLevelDensity = 0.002377; // slugs/ft³
-    const tempRankine = temperature + 459.67;
-    const pressureRatio = Math.pow((1 - 0.0000068756 * densityAltitude), 5.2561);
-    const tempRatio = (518.67 / tempRankine) * pressureRatio;
-    const sigma = tempRatio; // air density ratio
-    
-    // 5. Weight effects
+
+    // 4. Weight effects
     const weightRatio = aircraftWeight / aircraftData.maxGrossWeight;
-    
-    // 6. Calculate takeoff performance
+
+    // 5. Calculate takeoff performance
     // Takeoff distance increases with density altitude and weight
     // Using approximations based on typical light aircraft behavior
     
@@ -187,12 +180,15 @@ export default function PA20PerformanceCalculator() {
   };
 
   const generateChartData = () => {
-    const { fieldElevation, temperature, windComponent, runwaySurface } = inputs;
-    
+    const { fieldElevation, temperature, windComponent, runwaySurface, altimeterSetting } = inputs;
+
+    // Calculate pressure altitude first
+    const pressureAltitude = fieldElevation + ((29.92 - altimeterSetting) * 1000);
+
     // Calculate current density altitude
-    const standardTemp = 59 - (3.57 * fieldElevation / 1000);
+    const standardTemp = 59 - (3.57 * pressureAltitude / 1000);
     const tempDeviation = temperature - standardTemp;
-    const currentDA = fieldElevation + (118.8 * tempDeviation / 1.8);
+    const currentDA = pressureAltitude + (118.8 * tempDeviation / 1.8);
     const daEffect = 1 + (currentDA / 1000) * 0.12;
     
     // Wind and surface factors
