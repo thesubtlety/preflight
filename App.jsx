@@ -1,7 +1,110 @@
-import { useState, useEffect, useRef } from 'react';
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
+
+// Airport data for fuzzy search
+const AIRPORTS = [
+  { icao: "KDEN", name: "Denver International", city: "Denver", state: "CO", elevation: 5431 },
+  { icao: "KBOI", name: "Boise Air Terminal", city: "Boise", state: "ID", elevation: 2871 },
+  { icao: "KSLC", name: "Salt Lake City International", city: "Salt Lake City", state: "UT", elevation: 4227 },
+  { icao: "KLAS", name: "Harry Reid International", city: "Las Vegas", state: "NV", elevation: 2181 },
+  { icao: "KPHX", name: "Phoenix Sky Harbor", city: "Phoenix", state: "AZ", elevation: 1135 },
+  { icao: "KSEA", name: "Seattle-Tacoma International", city: "Seattle", state: "WA", elevation: 433 },
+  { icao: "KPDX", name: "Portland International", city: "Portland", state: "OR", elevation: 31 },
+  { icao: "KSFO", name: "San Francisco International", city: "San Francisco", state: "CA", elevation: 13 },
+  { icao: "KLAX", name: "Los Angeles International", city: "Los Angeles", state: "CA", elevation: 128 },
+  { icao: "KSAN", name: "San Diego International", city: "San Diego", state: "CA", elevation: 17 },
+  { icao: "KORD", name: "O'Hare International", city: "Chicago", state: "IL", elevation: 672 },
+  { icao: "KDFW", name: "Dallas/Fort Worth International", city: "Dallas", state: "TX", elevation: 607 },
+  { icao: "KIAH", name: "George Bush Intercontinental", city: "Houston", state: "TX", elevation: 97 },
+  { icao: "KATL", name: "Hartsfield-Jackson Atlanta", city: "Atlanta", state: "GA", elevation: 1026 },
+  { icao: "KMIA", name: "Miami International", city: "Miami", state: "FL", elevation: 8 },
+  { icao: "KJFK", name: "John F Kennedy International", city: "New York", state: "NY", elevation: 13 },
+  { icao: "KBOS", name: "Boston Logan International", city: "Boston", state: "MA", elevation: 20 },
+  { icao: "KMSP", name: "Minneapolis-St Paul International", city: "Minneapolis", state: "MN", elevation: 841 },
+  { icao: "KCOS", name: "Colorado Springs Municipal", city: "Colorado Springs", state: "CO", elevation: 6187 },
+  { icao: "KASE", name: "Aspen-Pitkin County", city: "Aspen", state: "CO", elevation: 7820 },
+  { icao: "KEGE", name: "Eagle County Regional", city: "Eagle", state: "CO", elevation: 6548 },
+  { icao: "KGJT", name: "Grand Junction Regional", city: "Grand Junction", state: "CO", elevation: 4858 },
+  { icao: "KAPA", name: "Centennial", city: "Denver", state: "CO", elevation: 5885 },
+  { icao: "KBJC", name: "Rocky Mountain Metropolitan", city: "Broomfield", state: "CO", elevation: 5673 },
+  { icao: "KFNL", name: "Northern Colorado Regional", city: "Fort Collins", state: "CO", elevation: 5016 },
+  { icao: "KGUC", name: "Gunnison-Crested Butte Regional", city: "Gunnison", state: "CO", elevation: 7680 },
+  { icao: "KTEX", name: "Telluride Regional", city: "Telluride", state: "CO", elevation: 9070 },
+  { icao: "KLMO", name: "Vance Brand", city: "Longmont", state: "CO", elevation: 5055 },
+  { icao: "7S3", name: "Stark's Twin Oaks Airpark", city: "Hillsboro", state: "OR", elevation: 200 },
+  { icao: "S39", name: "Prineville Airport", city: "Prineville", state: "OR", elevation: 3250 },
+  { icao: "S21", name: "Sunriver Airport", city: "Sunriver", state: "OR", elevation: 4164 },
+  { icao: "4S2", name: "Hood River Airport", city: "Hood River", state: "OR", elevation: 631 },
+  { icao: "S33", name: "Madras Municipal", city: "Madras", state: "OR", elevation: 3065 },
+  { icao: "KMFR", name: "Rogue Valley International", city: "Medford", state: "OR", elevation: 1335 },
+  { icao: "KRDM", name: "Redmond Municipal", city: "Redmond", state: "OR", elevation: 3080 },
+  { icao: "KEUG", name: "Mahlon Sweet Field", city: "Eugene", state: "OR", elevation: 374 },
+  { icao: "KBDN", name: "Bend Municipal", city: "Bend", state: "OR", elevation: 3460 },
+  { icao: "KSLE", name: "McNary Field", city: "Salem", state: "OR", elevation: 214 },
+  { icao: "KHIO", name: "Portland-Hillsboro", city: "Hillsboro", state: "OR", elevation: 208 },
+  { icao: "KTTD", name: "Portland-Troutdale", city: "Troutdale", state: "OR", elevation: 39 },
+  { icao: "U77", name: "Spanish Fork-Springville", city: "Spanish Fork", state: "UT", elevation: 4527 },
+  { icao: "KOGD", name: "Ogden-Hinckley", city: "Ogden", state: "UT", elevation: 4473 },
+  { icao: "KPVU", name: "Provo Municipal", city: "Provo", state: "UT", elevation: 4497 },
+  { icao: "KSGU", name: "St George Regional", city: "St George", state: "UT", elevation: 2941 },
+  { icao: "KCNY", name: "Moab Canyonlands", city: "Moab", state: "UT", elevation: 4557 },
+  { icao: "KBTM", name: "Bert Mooney", city: "Butte", state: "MT", elevation: 5550 },
+  { icao: "KBZN", name: "Bozeman Yellowstone International", city: "Bozeman", state: "MT", elevation: 4473 },
+  { icao: "KGPI", name: "Glacier Park International", city: "Kalispell", state: "MT", elevation: 2977 },
+  { icao: "KMSO", name: "Missoula Montana", city: "Missoula", state: "MT", elevation: 3206 },
+  { icao: "KHLN", name: "Helena Regional", city: "Helena", state: "MT", elevation: 3877 },
+  { icao: "KGTF", name: "Great Falls International", city: "Great Falls", state: "MT", elevation: 3680 },
+  { icao: "KBIL", name: "Billings Logan International", city: "Billings", state: "MT", elevation: 3652 },
+  { icao: "KSUN", name: "Friedman Memorial", city: "Hailey", state: "ID", elevation: 5320 },
+  { icao: "KTWF", name: "Magic Valley Regional", city: "Twin Falls", state: "ID", elevation: 4154 },
+  { icao: "KLWS", name: "Lewiston-Nez Perce County", city: "Lewiston", state: "ID", elevation: 1442 },
+  { icao: "KIDA", name: "Idaho Falls Regional", city: "Idaho Falls", state: "ID", elevation: 4744 },
+  { icao: "KPIH", name: "Pocatello Regional", city: "Pocatello", state: "ID", elevation: 4452 },
+  { icao: "KCOE", name: "Coeur d'Alene Airport", city: "Coeur d'Alene", state: "ID", elevation: 2320 },
+  { icao: "KJAC", name: "Jackson Hole", city: "Jackson", state: "WY", elevation: 6451 },
+  { icao: "KCPR", name: "Casper-Natrona County", city: "Casper", state: "WY", elevation: 5350 },
+  { icao: "KCYS", name: "Cheyenne Regional", city: "Cheyenne", state: "WY", elevation: 6159 },
+  { icao: "KRKS", name: "Rock Springs-Sweetwater", city: "Rock Springs", state: "WY", elevation: 6764 },
+  { icao: "KCOD", name: "Yellowstone Regional", city: "Cody", state: "WY", elevation: 5102 },
+  { icao: "KDCA", name: "Ronald Reagan Washington National", city: "Washington", state: "DC", elevation: 15 },
+  { icao: "KIAD", name: "Washington Dulles International", city: "Washington", state: "DC", elevation: 313 },
+];
+
+// Fuzzy search function
+function fuzzySearch(query, airports) {
+  if (!query || query.length < 2) return [];
+  const q = query.toLowerCase();
+
+  return airports
+    .map(airport => {
+      const icaoMatch = airport.icao.toLowerCase().includes(q);
+      const nameMatch = airport.name.toLowerCase().includes(q);
+      const cityMatch = airport.city.toLowerCase().includes(q);
+      const stateMatch = airport.state.toLowerCase() === q;
+
+      // Score based on match quality
+      let score = 0;
+      if (airport.icao.toLowerCase() === q) score = 100;
+      else if (airport.icao.toLowerCase().startsWith(q)) score = 90;
+      else if (icaoMatch) score = 70;
+      else if (airport.city.toLowerCase().startsWith(q)) score = 60;
+      else if (nameMatch) score = 50;
+      else if (cityMatch) score = 40;
+      else if (stateMatch) score = 30;
+
+      return { ...airport, score };
+    })
+    .filter(a => a.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 8);
+}
 
 export default function PA20PerformanceCalculator() {
+  const [airportSearch, setAirportSearch] = useState('');
+  const [showAirportDropdown, setShowAirportDropdown] = useState(false);
+  const [selectedAirport, setSelectedAirport] = useState(null);
+  const searchRef = useRef(null);
+
   const [inputs, setInputs] = useState({
     fieldElevation: 0,
     actualRunwayLength: 3000,
@@ -9,8 +112,8 @@ export default function PA20PerformanceCalculator() {
     temperature: 59,
     dewpoint: 45,
     aircraftWeight: 1950,
-    windComponent: 0, // positive for headwind, negative for tailwind
-    runwaySurface: 'paved' // paved, grass_dry, grass_wet
+    windComponent: 0,
+    runwaySurface: 'paved'
   });
 
   const [results, setResults] = useState({
@@ -19,11 +122,11 @@ export default function PA20PerformanceCalculator() {
     performanceRatio: 1,
     effectiveRunwayLength: 3000,
     maxSafeWeight: 1950,
-    takeoffRoll: 1220,
-    takeoffOver50: 1600,
-    landingRoll: 500,
-    landingOver50: 1200,
-    climbRate: 620,
+    takeoffRoll: 1320,
+    takeoffOver50: 1725,
+    landingRoll: 600,
+    landingOver50: 1440,
+    climbRate: 690,
     relativeHumidity: 60,
     weightRatio: 1,
     runwaySafetyMargin: 100
@@ -31,36 +134,49 @@ export default function PA20PerformanceCalculator() {
 
   const [chartData, setChartData] = useState([]);
   const [tempChartData, setTempChartData] = useState([]);
-  
-  // PA-20 typical performance data (approximated from similar aircraft)
+
   const aircraftData = {
     model: "PA-20 Pacer",
-    maxGrossWeight: 1950, // lbs
-    emptyWeight: 1100, // lbs (more typical for PA-20)
-    fuelCapacity: 36, // gallons
-    fuelWeight: 216, // 36 gal * 6 lbs/gal
-    
-    // Sea level, standard day, max gross weight performance
+    maxGrossWeight: 1950,
+    emptyWeight: 1100,
     basePerformance: {
-      takeoffRoll: 1320,  // Increased 20% from 1100
-      takeoffOver50: 1725, // Increased 20% from 1440 to match real-world data
-      landingRoll: 600,    // Increased 20% from 500
-      landingOver50: 1440, // Increased 20% from 1200
-      climbRate: 690,      // Unchanged - this matched well
-      serviceeCeiling: 17500
-    },
-    
-    // Engine data
-    engine: { hp: 150, name: "Lycoming O-320" }
+      takeoffRoll: 1320,
+      takeoffOver50: 1725,
+      landingRoll: 600,
+      landingOver50: 1440,
+      climbRate: 690
+    }
   };
 
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  // Airport search results
+  const airportResults = useMemo(() =>
+    fuzzySearch(airportSearch, AIRPORTS),
+    [airportSearch]
+  );
+
+  // Handle click outside to close dropdown
+  useEffect(() => {
+    function handleClickOutside(event) {
+      if (searchRef.current && !searchRef.current.contains(event.target)) {
+        setShowAirportDropdown(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   useEffect(() => {
     calculatePerformance();
     generateChartData();
     generateTempChartData();
   }, [inputs]);
+
+  const selectAirport = (airport) => {
+    setSelectedAirport(airport);
+    setAirportSearch(`${airport.icao} - ${airport.name}`);
+    setInputs(prev => ({ ...prev, fieldElevation: airport.elevation }));
+    setShowAirportDropdown(false);
+  };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -72,100 +188,62 @@ export default function PA20PerformanceCalculator() {
 
   const calculatePerformance = () => {
     const { fieldElevation, actualRunwayLength, altimeterSetting, temperature, dewpoint, aircraftWeight, windComponent, runwaySurface } = inputs;
-    
-    // 1. Calculate Pressure Altitude (correct formula)
+
     const pressureAltitude = fieldElevation + ((29.92 - altimeterSetting) * 1000);
-    
-    // 2. Calculate Density Altitude using standard formula
-    // Standard temperature at altitude = 59°F - (3.57°F per 1000 ft)
     const standardTemp = 59 - (3.57 * pressureAltitude / 1000);
     const tempDeviation = temperature - standardTemp;
-    
-    // Density altitude = Pressure altitude + (118.8 * temp deviation in °C)
-    // But we have °F, so: DA = PA + (118.8 * (tempDev_F / 1.8))
     let densityAltitude = pressureAltitude + (118.8 * tempDeviation / 1.8);
-    
-    // 3. Calculate relative humidity for pilot awareness (not used in performance)
+
     const satVaporPressure = (temp) => {
       const tempC = (temp - 32) * 5/9;
       return 6.112 * Math.exp((17.67 * tempC) / (tempC + 243.5));
     };
-    
+
     const actualVaporPressure = satVaporPressure(dewpoint);
     const maxVaporPressure = satVaporPressure(temperature);
     const relativeHumidity = Math.min(100, (actualVaporPressure / maxVaporPressure) * 100);
 
-    // 4. Weight effects
     const weightRatio = aircraftWeight / aircraftData.maxGrossWeight;
-
-    // 5. Calculate takeoff performance
-    // Takeoff distance increases with density altitude and weight
-    // Using approximations based on typical light aircraft behavior
-    
-    // Density altitude effect: ~12% increase per 1000 ft density altitude
     const daEffect = 1 + (densityAltitude / 1000) * 0.12;
-    
-    // Weight effect: distance proportional to weight squared
     const weightEffect = Math.pow(weightRatio, 2);
-    
-    // Combined effect
     const takeoffFactor = daEffect * weightEffect;
-    
-    // Performance ratio (inverse of takeoff factor) - this represents effective runway
     const performanceRatio = 1 / takeoffFactor;
-    
-    // Calculate effective runway length (how long the runway "feels" at sea level)
     const effectiveRunwayLength = actualRunwayLength * performanceRatio;
-    
-    // Wind effects: 10% reduction per 9 knots headwind, 10% increase per 2 knots tailwind
+
     let windFactor = 1;
-    if (windComponent > 0) { // headwind
+    if (windComponent > 0) {
       windFactor = 1 - (windComponent / 9) * 0.1;
-    } else { // tailwind
+    } else {
       windFactor = 1 + (Math.abs(windComponent) / 2) * 0.1;
     }
-    
-    // Surface effects
-    const surfaceFactors = {
-      'paved': 1.0,
-      'grass_dry': 1.15,
-      'grass_wet': 1.25
-    };
+
+    const surfaceFactors = { 'paved': 1.0, 'grass_dry': 1.15, 'grass_wet': 1.25 };
     const surfaceFactor = surfaceFactors[runwaySurface] || 1.0;
-    
-    // Calculate final distances
+
     const takeoffRoll = aircraftData.basePerformance.takeoffRoll * takeoffFactor * windFactor * surfaceFactor;
     const takeoffOver50 = aircraftData.basePerformance.takeoffOver50 * takeoffFactor * windFactor * surfaceFactor;
-    
-    // Landing distances (less affected by density altitude, more by weight)
-    const landingFactor = 1 + (densityAltitude / 1000) * 0.05; // 5% per 1000 ft
-    const landingWeightEffect = Math.pow(weightRatio, 1.5); // Less sensitive than takeoff
-    
+
+    const landingFactor = 1 + (densityAltitude / 1000) * 0.05;
+    const landingWeightEffect = Math.pow(weightRatio, 1.5);
+
     const landingRoll = aircraftData.basePerformance.landingRoll * landingFactor * landingWeightEffect * surfaceFactor;
     const landingOver50 = aircraftData.basePerformance.landingOver50 * landingFactor * landingWeightEffect * surfaceFactor;
-    
-    // Climb rate degradation
-    // Typical: loses about 8% per 1000 ft density altitude
+
     const climbRateFactor = Math.pow(0.92, densityAltitude / 1000);
     const climbRate = aircraftData.basePerformance.climbRate * climbRateFactor / weightRatio;
-    
-    // Calculate maximum safe weight for runway
-    // We need to find the weight where takeoffOver50 = actualRunwayLength
-    // takeoffOver50 = basePerformance.takeoffOver50 * daEffect * (weight/maxWeight)^2 * windFactor * surfaceFactor
-    // Solving for weight:
+
     const maxAllowableTakeoffFactor = actualRunwayLength / (aircraftData.basePerformance.takeoffOver50 * windFactor * surfaceFactor);
     const maxWeightSquaredRatio = maxAllowableTakeoffFactor / daEffect;
     const maxWeightRatio = Math.sqrt(Math.max(0, maxWeightSquaredRatio));
     const maxSafeWeight = Math.min(aircraftData.maxGrossWeight, aircraftData.maxGrossWeight * maxWeightRatio);
-    
-    // Calculate runway safety margin
+
     const requiredRunway = Math.max(takeoffOver50, landingOver50);
     const runwaySafetyMargin = ((actualRunwayLength / requiredRunway) - 1) * 100;
-    
+
     setResults({
       pressureAltitude: Math.round(pressureAltitude),
       densityAltitude: Math.round(densityAltitude),
-      performanceRatio: performanceRatio,
+      performanceRatio,
       effectiveRunwayLength: Math.round(effectiveRunwayLength),
       maxSafeWeight: Math.round(maxSafeWeight),
       takeoffRoll: Math.round(takeoffRoll),
@@ -173,581 +251,452 @@ export default function PA20PerformanceCalculator() {
       landingRoll: Math.round(landingRoll),
       landingOver50: Math.round(landingOver50),
       climbRate: Math.round(Math.max(0, climbRate)),
-      relativeHumidity: relativeHumidity,
-      weightRatio: weightRatio,
-      runwaySafetyMargin: runwaySafetyMargin
+      relativeHumidity,
+      weightRatio,
+      runwaySafetyMargin
     });
   };
 
   const generateChartData = () => {
     const { fieldElevation, temperature, windComponent, runwaySurface, altimeterSetting } = inputs;
-
-    // Calculate pressure altitude first
     const pressureAltitude = fieldElevation + ((29.92 - altimeterSetting) * 1000);
-
-    // Calculate current density altitude
     const standardTemp = 59 - (3.57 * pressureAltitude / 1000);
     const tempDeviation = temperature - standardTemp;
     const currentDA = pressureAltitude + (118.8 * tempDeviation / 1.8);
     const daEffect = 1 + (currentDA / 1000) * 0.12;
-    
-    // Wind and surface factors
+
     let windFactor = 1;
-    if (windComponent > 0) {
-      windFactor = 1 - (windComponent / 9) * 0.1;
-    } else {
-      windFactor = 1 + (Math.abs(windComponent) / 2) * 0.1;
-    }
-    
-    const surfaceFactors = {
-      'paved': 1.0,
-      'grass_dry': 1.15,
-      'grass_wet': 1.25
-    };
+    if (windComponent > 0) windFactor = 1 - (windComponent / 9) * 0.1;
+    else windFactor = 1 + (Math.abs(windComponent) / 2) * 0.1;
+
+    const surfaceFactors = { 'paved': 1.0, 'grass_dry': 1.15, 'grass_wet': 1.25 };
     const surfaceFactor = surfaceFactors[runwaySurface] || 1.0;
-    
-    // Generate data for different weights
+
     const data = [];
     for (let weight = aircraftData.emptyWeight + 200; weight <= aircraftData.maxGrossWeight; weight += 50) {
       const weightRatio = weight / aircraftData.maxGrossWeight;
       const weightEffect = Math.pow(weightRatio, 2);
       const takeoffFactor = daEffect * weightEffect * windFactor * surfaceFactor;
-      
-      const takeoffRoll = aircraftData.basePerformance.takeoffRoll * takeoffFactor;
-      const takeoffOver50 = aircraftData.basePerformance.takeoffOver50 * takeoffFactor;
-      
+
       data.push({
-        weight: weight,
-        takeoffRoll: Math.round(takeoffRoll),
-        takeoffOver50: Math.round(takeoffOver50),
-        weightPercent: Math.round((weight / aircraftData.maxGrossWeight) * 100)
+        weight,
+        takeoffRoll: Math.round(aircraftData.basePerformance.takeoffRoll * takeoffFactor),
+        takeoffOver50: Math.round(aircraftData.basePerformance.takeoffOver50 * takeoffFactor)
       });
     }
-    
     setChartData(data);
   };
 
   const generateTempChartData = () => {
     const { fieldElevation, aircraftWeight, windComponent, runwaySurface, altimeterSetting } = inputs;
-    
-    // Calculate pressure altitude
     const pressureAltitude = fieldElevation + ((29.92 - altimeterSetting) * 1000);
-    
-    // Wind and surface factors
+
     let windFactor = 1;
-    if (windComponent > 0) {
-      windFactor = 1 - (windComponent / 9) * 0.1;
-    } else {
-      windFactor = 1 + (Math.abs(windComponent) / 2) * 0.1;
-    }
-    
-    const surfaceFactors = {
-      'paved': 1.0,
-      'grass_dry': 1.15,
-      'grass_wet': 1.25
-    };
+    if (windComponent > 0) windFactor = 1 - (windComponent / 9) * 0.1;
+    else windFactor = 1 + (Math.abs(windComponent) / 2) * 0.1;
+
+    const surfaceFactors = { 'paved': 1.0, 'grass_dry': 1.15, 'grass_wet': 1.25 };
     const surfaceFactor = surfaceFactors[runwaySurface] || 1.0;
-    
-    // Weight factor (constant for this chart)
+
     const weightRatio = aircraftWeight / aircraftData.maxGrossWeight;
     const weightEffect = Math.pow(weightRatio, 2);
-    
-    // Generate data for temperatures from 0 to 110°F
+
     const data = [];
     for (let temp = 0; temp <= 110; temp += 5) {
-      // Calculate density altitude for this temperature
       const standardTemp = 59 - (3.57 * pressureAltitude / 1000);
       const tempDeviation = temp - standardTemp;
       const densityAlt = pressureAltitude + (118.8 * tempDeviation / 1.8);
-      
-      // Calculate performance
       const daEffect = 1 + (densityAlt / 1000) * 0.12;
       const takeoffFactor = daEffect * weightEffect * windFactor * surfaceFactor;
-      
-      const takeoffRoll = aircraftData.basePerformance.takeoffRoll * takeoffFactor;
-      const takeoffOver50 = aircraftData.basePerformance.takeoffOver50 * takeoffFactor;
-      
+
       data.push({
         temperature: temp,
-        takeoffRoll: Math.round(takeoffRoll),
-        takeoffOver50: Math.round(takeoffOver50),
-        densityAltitude: Math.round(densityAlt),
-        standardTemp: Math.round(standardTemp)
+        takeoffRoll: Math.round(aircraftData.basePerformance.takeoffRoll * takeoffFactor),
+        takeoffOver50: Math.round(aircraftData.basePerformance.takeoffOver50 * takeoffFactor),
+        densityAltitude: Math.round(densityAlt)
       });
     }
-    
     setTempChartData(data);
   };
 
-  const getPerformanceColor = (margin) => {
-    if (margin > 50) return 'text-green-600';
-    if (margin > 25) return 'text-yellow-600';
-    if (margin > 0) return 'text-orange-600';
-    return 'text-red-600';
+  const getStatusColor = (margin) => {
+    if (margin > 50) return { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-200' };
+    if (margin > 25) return { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-200' };
+    if (margin > 0) return { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-200' };
+    return { bg: 'bg-red-50', text: 'text-red-700', border: 'border-red-200' };
   };
 
+  const statusColors = getStatusColor(results.runwaySafetyMargin);
+
   return (
-    <div className="max-w-7xl mx-auto p-6 bg-gray-50">
-      <div className="bg-white rounded-lg shadow-lg p-6 mb-6">
-        <h1 className="text-3xl font-bold text-center text-blue-900 mb-2">
-          PA-20 Pacer (150hp) Performance Calculator
-        </h1>
-        <p className="text-center text-gray-600">
-          Approximate performance calculations for flight planning purposes
-        </p>
-      </div>
+    <div className="min-h-screen bg-stone-50">
+      {/* Header */}
+      <header className="bg-white border-b border-stone-200 sticky top-0 z-10">
+        <div className="max-w-3xl mx-auto px-4 py-4">
+          <h1 className="text-xl font-semibold text-stone-800 tracking-tight">
+            PA-20 Pacer Performance
+          </h1>
+          <p className="text-sm text-stone-500">150hp Lycoming O-320</p>
+        </div>
+      </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Input Section */}
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-bold text-blue-800 mb-4">Flight Conditions</h2>
-          
-          <div className="space-y-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Field Elevation (ft MSL)
-              </label>
-              <input
-                type="number"
-                name="fieldElevation"
-                value={inputs.fieldElevation}
-                onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+      <main className="max-w-3xl mx-auto px-4 py-8 space-y-8">
 
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Temperature (°F)
-              </label>
-              <input
-                type="number"
-                name="temperature"
-                value={inputs.temperature}
-                onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-            </div>
+        {/* Airport Search */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <label className="block text-sm font-medium text-stone-600 mb-2">
+            Airport
+          </label>
+          <div className="relative" ref={searchRef}>
+            <input
+              type="text"
+              value={airportSearch}
+              onChange={(e) => {
+                setAirportSearch(e.target.value);
+                setShowAirportDropdown(true);
+                setSelectedAirport(null);
+              }}
+              onFocus={() => setShowAirportDropdown(true)}
+              placeholder="Search by identifier, name, or city..."
+              className="w-full px-4 py-3 text-lg border border-stone-300 rounded-xl focus:ring-2 focus:ring-sky-500 focus:border-sky-500 transition-shadow"
+            />
+            {showAirportDropdown && airportResults.length > 0 && (
+              <div className="absolute z-20 w-full mt-2 bg-white border border-stone-200 rounded-xl shadow-lg overflow-hidden">
+                {airportResults.map((airport) => (
+                  <button
+                    key={airport.icao}
+                    onClick={() => selectAirport(airport)}
+                    className="w-full px-4 py-3 text-left hover:bg-stone-50 border-b border-stone-100 last:border-0 transition-colors"
+                  >
+                    <span className="font-mono font-semibold text-sky-600">{airport.icao}</span>
+                    <span className="text-stone-600 ml-2">{airport.name}</span>
+                    <span className="text-stone-400 text-sm ml-2">{airport.city}, {airport.state}</span>
+                    <span className="float-right text-stone-500 text-sm">{airport.elevation.toLocaleString()} ft</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          {selectedAirport && (
+            <p className="mt-2 text-sm text-stone-500">
+              Field elevation: <span className="font-semibold text-stone-700">{selectedAirport.elevation.toLocaleString()} ft MSL</span>
+            </p>
+          )}
+        </section>
 
+        {/* Flight Conditions */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-stone-800 mb-6">Flight Conditions</h2>
+
+          <div className="grid grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Aircraft Weight (lbs)
-              </label>
-              <input
-                type="number"
-                name="aircraftWeight"
-                value={inputs.aircraftWeight}
-                onChange={handleInputChange}
-                max={aircraftData.maxGrossWeight}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
-              <div className="flex justify-between text-xs text-gray-500 mt-1">
-                <span>Empty: {aircraftData.emptyWeight} lbs</span>
-                <span>Max: {aircraftData.maxGrossWeight} lbs</span>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Field Elevation</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="fieldElevation"
+                  value={inputs.fieldElevation}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">ft</span>
               </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Runway Length (ft)
-              </label>
-              <input
-                type="number"
-                name="actualRunwayLength"
-                value={inputs.actualRunwayLength}
-                onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-              />
+              <label className="block text-sm font-medium text-stone-600 mb-1">Temperature</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="temperature"
+                  value={inputs.temperature}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">°F</span>
+              </div>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Runway Surface
-              </label>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Aircraft Weight</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="aircraftWeight"
+                  value={inputs.aircraftWeight}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">lbs</span>
+              </div>
+              <p className="text-xs text-stone-400 mt-1">{aircraftData.emptyWeight} – {aircraftData.maxGrossWeight} lbs</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Runway Length</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="actualRunwayLength"
+                  value={inputs.actualRunwayLength}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">ft</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Wind Component</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="windComponent"
+                  value={inputs.windComponent}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">kts</span>
+              </div>
+              <p className="text-xs text-stone-400 mt-1">+ headwind / − tailwind</p>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Surface</label>
               <select
                 name="runwaySurface"
                 value={inputs.runwaySurface}
                 onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500 bg-white"
               >
-                <option value="paved">Paved/Concrete</option>
+                <option value="paved">Paved</option>
                 <option value="grass_dry">Grass (Dry)</option>
                 <option value="grass_wet">Grass (Wet)</option>
               </select>
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">
-                Wind Component (kts)
-              </label>
-              <input
-                type="number"
-                name="windComponent"
-                value={inputs.windComponent}
-                onChange={handleInputChange}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                placeholder="+ headwind, - tailwind"
-              />
-              <p className="text-xs text-gray-500 mt-1">
-                Positive for headwind, negative for tailwind
+              <label className="block text-sm font-medium text-stone-600 mb-1">Altimeter</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="altimeterSetting"
+                  value={inputs.altimeterSetting}
+                  onChange={handleInputChange}
+                  step="0.01"
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">inHg</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-stone-600 mb-1">Dewpoint</label>
+              <div className="relative">
+                <input
+                  type="number"
+                  name="dewpoint"
+                  value={inputs.dewpoint}
+                  onChange={handleInputChange}
+                  className="w-full px-3 py-2.5 border border-stone-300 rounded-lg focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
+                />
+                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">°F</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Atmospheric Conditions */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-stone-800 mb-4">Atmospheric Conditions</h2>
+          <div className="grid grid-cols-3 gap-4">
+            <div className="text-center p-4 bg-stone-50 rounded-xl">
+              <p className="text-2xl font-bold text-stone-800">{results.pressureAltitude.toLocaleString()}</p>
+              <p className="text-sm text-stone-500">Pressure Alt (ft)</p>
+            </div>
+            <div className="text-center p-4 bg-stone-50 rounded-xl">
+              <p className="text-2xl font-bold text-stone-800">{results.densityAltitude.toLocaleString()}</p>
+              <p className="text-sm text-stone-500">Density Alt (ft)</p>
+            </div>
+            <div className="text-center p-4 bg-stone-50 rounded-xl">
+              <p className="text-2xl font-bold text-stone-800">{results.relativeHumidity.toFixed(0)}%</p>
+              <p className="text-sm text-stone-500">Rel. Humidity</p>
+            </div>
+          </div>
+        </section>
+
+        {/* Safety Status */}
+        <section className={`rounded-2xl border-2 p-6 ${statusColors.bg} ${statusColors.border}`}>
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className={`text-lg font-semibold ${statusColors.text}`}>
+                {results.runwaySafetyMargin < 0 ? 'Runway Too Short' :
+                 results.runwaySafetyMargin < 25 ? 'Marginal' :
+                 results.runwaySafetyMargin < 50 ? 'Adequate' : 'Good Margin'}
+              </h2>
+              <p className={`text-sm ${statusColors.text} opacity-80`}>
+                {results.runwaySafetyMargin > 0 ? '+' : ''}{results.runwaySafetyMargin.toFixed(0)}% runway margin
               </p>
             </div>
-
-            <button
-              onClick={() => setShowAdvanced(!showAdvanced)}
-              className="text-blue-600 hover:text-blue-800 text-sm font-medium"
-            >
-              {showAdvanced ? '− Hide' : '+ Show'} Advanced Settings
-            </button>
-
-            {showAdvanced && (
-              <div className="space-y-4 pt-4 border-t border-gray-200">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Altimeter Setting (in Hg)
-                  </label>
-                  <input
-                    type="number"
-                    name="altimeterSetting"
-                    value={inputs.altimeterSetting}
-                    onChange={handleInputChange}
-                    step="0.01"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">
-                    Dewpoint (°F)
-                  </label>
-                  <input
-                    type="number"
-                    name="dewpoint"
-                    value={inputs.dewpoint}
-                    onChange={handleInputChange}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-md focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                  />
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Results Section */}
-        <div className="bg-white rounded-lg shadow-md p-6">
-          <h2 className="text-xl font-bold text-blue-800 mb-4">Performance Results</h2>
-          
-          {/* Atmospheric Conditions */}
-          <div className="grid grid-cols-2 gap-3 mb-6">
-            <div className="bg-gray-50 p-3 rounded-lg">
-              <p className="text-xs text-gray-600 uppercase tracking-wide">Pressure Altitude</p>
-              <p className="text-2xl font-bold text-gray-900">{results.pressureAltitude.toLocaleString()} ft</p>
-            </div>
-            <div className="bg-gray-50 p-3 rounded-lg">
-              <p className="text-xs text-gray-600 uppercase tracking-wide">Density Altitude</p>
-              <p className="text-2xl font-bold text-gray-900">{results.densityAltitude.toLocaleString()} ft</p>
+            <div className={`text-right ${statusColors.text}`}>
+              <p className="text-3xl font-bold">{results.maxSafeWeight.toLocaleString()}</p>
+              <p className="text-sm opacity-80">max safe weight (lbs)</p>
             </div>
           </div>
+          {inputs.aircraftWeight > results.maxSafeWeight && (
+            <p className="mt-4 text-red-700 font-semibold">
+              Current weight ({inputs.aircraftWeight} lbs) exceeds maximum safe weight!
+            </p>
+          )}
+        </section>
 
-          {/* Takeoff/Landing Performance */}
-          <div className="space-y-4">
-            <div className="border-t pt-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Takeoff Performance</h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Ground Roll:</span>
-                  <span className="font-semibold">{results.takeoffRoll.toLocaleString()} ft</span>
+        {/* Performance Results */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-stone-800 mb-6">Performance</h2>
+
+          <div className="space-y-6">
+            {/* Takeoff */}
+            <div>
+              <h3 className="text-sm font-medium text-stone-500 uppercase tracking-wide mb-3">Takeoff</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-sky-50 rounded-xl border border-sky-100">
+                  <p className="text-2xl font-bold text-sky-700">{results.takeoffRoll.toLocaleString()} ft</p>
+                  <p className="text-sm text-sky-600">Ground Roll</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Over 50ft Obstacle:</span>
-                  <span className="font-semibold">{results.takeoffOver50.toLocaleString()} ft</span>
+                <div className="p-4 bg-sky-50 rounded-xl border border-sky-100">
+                  <p className="text-2xl font-bold text-sky-700">{results.takeoffOver50.toLocaleString()} ft</p>
+                  <p className="text-sm text-sky-600">Over 50ft Obstacle</p>
                 </div>
               </div>
             </div>
 
-            <div className="border-t pt-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Landing Performance</h3>
-              <div className="space-y-2">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Ground Roll:</span>
-                  <span className="font-semibold">{results.landingRoll.toLocaleString()} ft</span>
+            {/* Landing */}
+            <div>
+              <h3 className="text-sm font-medium text-stone-500 uppercase tracking-wide mb-3">Landing</h3>
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-4 bg-violet-50 rounded-xl border border-violet-100">
+                  <p className="text-2xl font-bold text-violet-700">{results.landingRoll.toLocaleString()} ft</p>
+                  <p className="text-sm text-violet-600">Ground Roll</p>
                 </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Over 50ft Obstacle:</span>
-                  <span className="font-semibold">{results.landingOver50.toLocaleString()} ft</span>
+                <div className="p-4 bg-violet-50 rounded-xl border border-violet-100">
+                  <p className="text-2xl font-bold text-violet-700">{results.landingOver50.toLocaleString()} ft</p>
+                  <p className="text-sm text-violet-600">Over 50ft Obstacle</p>
                 </div>
               </div>
             </div>
 
-            <div className="border-t pt-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Climb Performance</h3>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Rate of Climb:</span>
-                <span className="font-semibold">{results.climbRate} ft/min</span>
-              </div>
-            </div>
-
-            <div className="border-t pt-4">
-              <h3 className="font-semibold text-gray-900 mb-3">Runway Analysis</h3>
-              <div className="space-y-3">
-                <div className="bg-blue-50 p-3 rounded-lg">
-                  <div className="flex justify-between items-center mb-1">
-                    <span className="text-gray-700">Actual Runway Length:</span>
-                    <span className="font-semibold">{inputs.actualRunwayLength.toLocaleString()} ft</span>
-                  </div>
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Effective Runway Length:</span>
-                    <span className="font-bold text-blue-700">{results.effectiveRunwayLength.toLocaleString()} ft</span>
-                  </div>
-                  <div className="text-xs text-gray-600 mt-1">
-                    Performance Ratio: {(results.performanceRatio * 100).toFixed(1)}%
-                  </div>
-                </div>
-                
-                <div className="bg-green-50 p-3 rounded-lg">
-                  <div className="flex justify-between items-center">
-                    <span className="text-gray-700">Maximum Safe Weight:</span>
-                    <span className="font-bold text-green-700">{results.maxSafeWeight.toLocaleString()} lbs</span>
-                  </div>
-                  <div className="text-xs mt-1">
-                    {inputs.aircraftWeight > results.maxSafeWeight ? 
-                      <span className="text-red-600 font-semibold">⚠️ Current weight exceeds safe limit!</span> :
-                      <span className="text-green-600">Current weight: {inputs.aircraftWeight} lbs ✓</span>
-                    }
-                  </div>
-                </div>
-                
-                <div>
-                  <div className="flex justify-between mb-1">
-                    <span className="text-gray-600">Safety Margin:</span>
-                    <span className={`font-semibold ${getPerformanceColor(results.runwaySafetyMargin)}`}>
-                      {results.runwaySafetyMargin > 0 ? '+' : ''}{results.runwaySafetyMargin.toFixed(0)}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-gray-200 rounded-full h-2">
-                    <div 
-                      className={`h-2 rounded-full ${
-                        results.runwaySafetyMargin > 50 ? 'bg-green-500' :
-                        results.runwaySafetyMargin > 25 ? 'bg-yellow-500' :
-                        results.runwaySafetyMargin > 0 ? 'bg-orange-500' : 'bg-red-500'
-                      }`}
-                      style={{ width: `${Math.max(0, Math.min(100, results.runwaySafetyMargin))}%` }}
-                    />
-                  </div>
-                </div>
-                <p className="text-sm text-gray-600">
-                  {results.runwaySafetyMargin < 0 ? 
-                    <span className="text-red-600 font-semibold">⚠️ Runway too short for safe operation</span> :
-                    results.runwaySafetyMargin < 25 ?
-                    <span className="text-orange-600">⚠️ Marginal runway length - use caution</span> :
-                    'Runway length adequate for operation'
-                  }
-                </p>
+            {/* Climb */}
+            <div>
+              <h3 className="text-sm font-medium text-stone-500 uppercase tracking-wide mb-3">Climb</h3>
+              <div className="p-4 bg-emerald-50 rounded-xl border border-emerald-100 inline-block">
+                <p className="text-2xl font-bold text-emerald-700">{results.climbRate.toLocaleString()} ft/min</p>
+                <p className="text-sm text-emerald-600">Rate of Climb</p>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      {/* Performance Chart */}
-      <div className="bg-white rounded-lg shadow-md p-6 mt-6">
-        <h2 className="text-xl font-bold text-blue-800 mb-4">Weight vs Runway Requirements (Current Conditions)</h2>
-        <p className="text-sm text-gray-600 mb-4">
-          Based on: {results.densityAltitude.toLocaleString()} ft density altitude, 
-          {inputs.windComponent !== 0 ? ` ${Math.abs(inputs.windComponent)} kt ${inputs.windComponent > 0 ? 'headwind' : 'tailwind'},` : ''} 
-          {' '}{inputs.runwaySurface.replace('_', ' ')} surface
-        </p>
-        <div className="h-96">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={chartData} margin={{ top: 5, right: 30, left: 20, bottom: 50 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis 
-                dataKey="weight" 
-                label={{ value: 'Aircraft Weight (lbs)', position: 'insideBottom', offset: -10 }}
-                domain={[aircraftData.emptyWeight + 200, aircraftData.maxGrossWeight]}
-              />
-              <YAxis 
-                label={{ value: 'Distance (ft)', angle: -90, position: 'insideLeft' }}
-                domain={[0, Math.max(5000, inputs.actualRunwayLength * 1.5)]}
-              />
-              <Tooltip 
-                formatter={(value) => `${value.toLocaleString()} ft`}
-                labelFormatter={(label) => `${label} lbs (${chartData.find(d => d.weight === label)?.weightPercent || 0}% gross)`}
-              />
-              <Legend />
-              
-              {/* Runway length reference line */}
-              <Line
-                type="monotone"
-                dataKey={() => inputs.actualRunwayLength}
-                stroke="#059669"
-                strokeWidth={3}
-                strokeDasharray="8 4"
-                name="Available Runway"
-                dot={false}
-              />
-              
-              <Line
-                type="monotone"
-                dataKey="takeoffRoll"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                name="Takeoff Roll"
-                dot={false}
-              />
-              
-              <Line
-                type="monotone"
-                dataKey="takeoffOver50"
-                stroke="#dc2626"
-                strokeWidth={2}
-                name="Takeoff Over 50ft"
-                dot={false}
-              />
-              
-              {/* Current weight vertical line */}
-              <Line
-                type="monotone"
-                dataKey={() => inputs.aircraftWeight === inputs.aircraftWeight ? 5000 : null}
-                stroke="#6b7280"
-                strokeWidth={2}
-                strokeDasharray="4 4"
-                name="Current Weight"
-                dot={false}
-              />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <p className="text-sm text-gray-600 mt-2">
-          The intersection of the red line (Takeoff Over 50ft) with the green dashed line (Available Runway) 
-          shows the maximum safe weight for current conditions.
-        </p>
-      </div>
-
-      {/* Temperature Effects Chart */}
-      <div className="bg-white rounded-lg shadow-md p-6 mt-6">
-        <h2 className="text-xl font-bold text-blue-800 mb-4">Temperature vs Runway Requirements</h2>
-        <p className="text-sm text-gray-600 mb-4">
-          At {inputs.fieldElevation.toLocaleString()} ft elevation, {inputs.aircraftWeight} lbs
-          {inputs.windComponent !== 0 ? `, ${Math.abs(inputs.windComponent)} kt ${inputs.windComponent > 0 ? 'headwind' : 'tailwind'}` : ''}
-        </p>
-        <div className="h-96">
-          <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={tempChartData} margin={{ top: 5, right: 30, left: 20, bottom: 50 }}>
-              <CartesianGrid strokeDasharray="3 3" />
-              <XAxis 
-                dataKey="temperature" 
-                label={{ value: 'Temperature (°F)', position: 'insideBottom', offset: -10 }}
-                domain={[0, 110]}
-              />
-              <YAxis 
-                label={{ value: 'Distance (ft)', angle: -90, position: 'insideLeft' }}
-                domain={[0, Math.max(5000, inputs.actualRunwayLength * 2)]}
-              />
-              <Tooltip 
-                formatter={(value, name) => {
-                  if (name === 'Standard Temp') return `${value}°F`;
-                  return `${value.toLocaleString()} ft`;
-                }}
-                labelFormatter={(label) => `${label}°F`}
-                contentStyle={{ backgroundColor: 'white', border: '1px solid #ccc' }}
-              />
-              <Legend />
-              
-              {/* Runway length reference line */}
-              <Line
-                type="monotone"
-                dataKey={() => inputs.actualRunwayLength}
-                stroke="#059669"
-                strokeWidth={3}
-                strokeDasharray="8 4"
-                name="Available Runway"
-                dot={false}
-              />
-              
-              {/* Standard temperature line */}
-              <Line
-                type="monotone"
-                dataKey="standardTemp"
-                stroke="#9333ea"
-                strokeWidth={2}
-                strokeDasharray="4 2"
-                name="Standard Temp"
-                dot={false}
-              />
-              
-              <Line
-                type="monotone"
-                dataKey="takeoffRoll"
-                stroke="#3b82f6"
-                strokeWidth={2}
-                name="Takeoff Roll"
-                dot={false}
-              />
-              
-              <Line
-                type="monotone"
-                dataKey="takeoffOver50"
-                stroke="#dc2626"
-                strokeWidth={2}
-                name="Takeoff Over 50ft"
-                dot={false}
-              />
-              
-              {/* Current temperature vertical line */}
-              {inputs.temperature >= 0 && inputs.temperature <= 110 && (
-                <Line
-                  type="monotone"
-                  dataKey={(data) => data.temperature === Math.round(inputs.temperature/5)*5 ? 5000 : null}
-                  stroke="#f59e0b"
-                  strokeWidth={3}
-                  name="Current Temp"
-                  dot={false}
+        {/* Weight Chart */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-stone-800 mb-2">Weight vs Distance</h2>
+          <p className="text-sm text-stone-500 mb-6">
+            At {results.densityAltitude.toLocaleString()} ft density altitude
+          </p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                <XAxis
+                  dataKey="weight"
+                  tick={{ fontSize: 12, fill: '#78716c' }}
+                  axisLine={{ stroke: '#d6d3d1' }}
                 />
-              )}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-        <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4 text-sm text-gray-600">
-          <div>
-            <p className="font-semibold text-gray-700 mb-1">How to use this chart:</p>
-            <ul className="list-disc list-inside space-y-1">
-              <li>Find where the red line crosses your runway length</li>
-              <li>That temperature is your maximum for takeoff</li>
-              <li>Purple dashed line shows ISA standard temperature</li>
-              <li>Orange line (if shown) is your current temperature</li>
-            </ul>
+                <YAxis
+                  tick={{ fontSize: 12, fill: '#78716c' }}
+                  axisLine={{ stroke: '#d6d3d1' }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'white',
+                    border: '1px solid #e7e5e4',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                  }}
+                  formatter={(value) => `${value.toLocaleString()} ft`}
+                  labelFormatter={(label) => `${label} lbs`}
+                />
+                <ReferenceLine y={inputs.actualRunwayLength} stroke="#059669" strokeWidth={2} strokeDasharray="8 4" />
+                <Line type="monotone" dataKey="takeoffRoll" stroke="#0ea5e9" strokeWidth={2} dot={false} name="Ground Roll" />
+                <Line type="monotone" dataKey="takeoffOver50" stroke="#dc2626" strokeWidth={2} dot={false} name="Over 50ft" />
+                <Legend />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-          <div>
-            <p className="font-semibold text-gray-700 mb-1">Temperature effects:</p>
-            <ul className="list-disc list-inside space-y-1">
-              <li>Every 10°F above standard adds ~7% distance</li>
-              <li>Hot and high conditions compound dramatically</li>
-              <li>Consider waiting for cooler temperatures</li>
-              <li>Early morning typically offers best performance</li>
-            </ul>
-          </div>
-        </div>
-      </div>
+          <p className="text-xs text-stone-400 mt-4 text-center">
+            Green dashed line = available runway ({inputs.actualRunwayLength.toLocaleString()} ft)
+          </p>
+        </section>
 
-      {/* Important Notes */}
-      <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 mt-6">
-        <h3 className="text-lg font-semibold text-amber-900 mb-2">
-          ⚠️ Important Flight Planning Notes
-        </h3>
-        <ul className="space-y-1 text-sm text-amber-800">
-          <li>• These calculations are calibrated to real-world PA-20 performance data</li>
-          <li>• Base values include typical pilot technique (not test pilot performance)</li>
-          <li>• Always add safety margins: FAA recommends 50% for takeoff, 60% for landing</li>
-          <li>• Performance degrades approximately 12% per 1,000 ft density altitude</li>
-          <li>• Weight effects are significant: 10% over gross = 21% longer takeoff</li>
-          <li>• These calculations assume proper short field technique and average pilot skill</li>
-          <li>• Surface conditions, pilot technique, and aircraft condition significantly affect actual performance</li>
-          <li>• Consider runway slope: each 1% upslope adds ~10% to takeoff distance</li>
-          <li>• For actual flight planning, use manufacturer's POH data when available</li>
-          <li>• Consider obstacles, terrain, and go-around requirements in runway selection</li>
-        </ul>
-      </div>
+        {/* Temperature Chart */}
+        <section className="bg-white rounded-2xl border border-stone-200 p-6 shadow-sm">
+          <h2 className="text-lg font-semibold text-stone-800 mb-2">Temperature vs Distance</h2>
+          <p className="text-sm text-stone-500 mb-6">
+            At {inputs.fieldElevation.toLocaleString()} ft elevation, {inputs.aircraftWeight.toLocaleString()} lbs
+          </p>
+          <div className="h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={tempChartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#e7e5e4" />
+                <XAxis
+                  dataKey="temperature"
+                  tick={{ fontSize: 12, fill: '#78716c' }}
+                  axisLine={{ stroke: '#d6d3d1' }}
+                />
+                <YAxis
+                  tick={{ fontSize: 12, fill: '#78716c' }}
+                  axisLine={{ stroke: '#d6d3d1' }}
+                />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'white',
+                    border: '1px solid #e7e5e4',
+                    borderRadius: '8px',
+                    boxShadow: '0 4px 6px -1px rgb(0 0 0 / 0.1)'
+                  }}
+                  formatter={(value, name) => {
+                    if (name === 'Density Alt') return `${value.toLocaleString()} ft`;
+                    return `${value.toLocaleString()} ft`;
+                  }}
+                  labelFormatter={(label) => `${label}°F`}
+                />
+                <ReferenceLine y={inputs.actualRunwayLength} stroke="#059669" strokeWidth={2} strokeDasharray="8 4" />
+                <Line type="monotone" dataKey="takeoffRoll" stroke="#0ea5e9" strokeWidth={2} dot={false} name="Ground Roll" />
+                <Line type="monotone" dataKey="takeoffOver50" stroke="#dc2626" strokeWidth={2} dot={false} name="Over 50ft" />
+                <Line type="monotone" dataKey="densityAltitude" stroke="#a855f7" strokeWidth={1} strokeDasharray="4 2" dot={false} name="Density Alt" />
+                <Legend />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </section>
+
+        {/* Disclaimer */}
+        <section className="bg-amber-50 border border-amber-200 rounded-2xl p-6">
+          <h3 className="font-semibold text-amber-800 mb-2">Flight Planning Use Only</h3>
+          <ul className="text-sm text-amber-700 space-y-1">
+            <li>• Add safety margins: 50% takeoff, 60% landing (FAA recommendation)</li>
+            <li>• Performance assumes proper technique and average pilot skill</li>
+            <li>• Runway slope not included (add ~10% per 1% upslope)</li>
+            <li>• Always consult the official POH for actual operations</li>
+          </ul>
+        </section>
+
+      </main>
+
+      <footer className="border-t border-stone-200 bg-white mt-12">
+        <div className="max-w-3xl mx-auto px-4 py-6 text-center text-sm text-stone-400">
+          PA-20 Pacer Performance Calculator
+        </div>
+      </footer>
     </div>
   );
 }

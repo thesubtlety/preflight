@@ -11,13 +11,7 @@ A React-based web application for calculating takeoff, landing, and climb perfor
 - **Runway analysis** - Safety margins and maximum allowable weight
 - **Interactive charts** - Visualize weight and temperature effects
 - **Multiple surface types** - Paved, dry grass, wet grass
-
-## TODO
-
-- [ ] **Airport fuzzy search** - Add fuzzy lookup from `airports.csv` to auto-populate field elevation. Should support searching by:
-  - ICAO/FAA identifier (e.g., "KDEN", "7S3")
-  - Airport name (e.g., "Denver International")
-  - City/locale (e.g., "Boise", "Idaho")
+- **Airport fuzzy search** - Search by identifier, name, or city to auto-populate field elevation
 
 ## Aircraft Data
 
