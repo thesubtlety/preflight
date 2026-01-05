@@ -13,6 +13,21 @@ A React-based web application for calculating takeoff, landing, and climb perfor
 - **Multiple surface types** - Paved, dry grass, wet grass
 - **Airport fuzzy search** - Search by identifier, name, or city to auto-populate field elevation
 
+## Getting Started
+
+```bash
+# Install dependencies
+npm install
+
+# Start development server
+npm run dev
+
+# Build for production
+npm run build
+```
+
+Then open http://localhost:5173 in your browser.
+
 ## Aircraft Data
 
 | Parameter | Value |
