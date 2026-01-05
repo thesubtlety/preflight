@@ -1,109 +1,106 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, ReferenceLine } from 'recharts';
 
-// Airport data for fuzzy search
-const AIRPORTS = [
-  { icao: "KDEN", name: "Denver International", city: "Denver", state: "CO", elevation: 5431 },
-  { icao: "KBOI", name: "Boise Air Terminal", city: "Boise", state: "ID", elevation: 2871 },
-  { icao: "KSLC", name: "Salt Lake City International", city: "Salt Lake City", state: "UT", elevation: 4227 },
-  { icao: "KLAS", name: "Harry Reid International", city: "Las Vegas", state: "NV", elevation: 2181 },
-  { icao: "KPHX", name: "Phoenix Sky Harbor", city: "Phoenix", state: "AZ", elevation: 1135 },
-  { icao: "KSEA", name: "Seattle-Tacoma International", city: "Seattle", state: "WA", elevation: 433 },
-  { icao: "KPDX", name: "Portland International", city: "Portland", state: "OR", elevation: 31 },
-  { icao: "KSFO", name: "San Francisco International", city: "San Francisco", state: "CA", elevation: 13 },
-  { icao: "KLAX", name: "Los Angeles International", city: "Los Angeles", state: "CA", elevation: 128 },
-  { icao: "KSAN", name: "San Diego International", city: "San Diego", state: "CA", elevation: 17 },
-  { icao: "KORD", name: "O'Hare International", city: "Chicago", state: "IL", elevation: 672 },
-  { icao: "KDFW", name: "Dallas/Fort Worth International", city: "Dallas", state: "TX", elevation: 607 },
-  { icao: "KIAH", name: "George Bush Intercontinental", city: "Houston", state: "TX", elevation: 97 },
-  { icao: "KATL", name: "Hartsfield-Jackson Atlanta", city: "Atlanta", state: "GA", elevation: 1026 },
-  { icao: "KMIA", name: "Miami International", city: "Miami", state: "FL", elevation: 8 },
-  { icao: "KJFK", name: "John F Kennedy International", city: "New York", state: "NY", elevation: 13 },
-  { icao: "KBOS", name: "Boston Logan International", city: "Boston", state: "MA", elevation: 20 },
-  { icao: "KMSP", name: "Minneapolis-St Paul International", city: "Minneapolis", state: "MN", elevation: 841 },
-  { icao: "KCOS", name: "Colorado Springs Municipal", city: "Colorado Springs", state: "CO", elevation: 6187 },
-  { icao: "KASE", name: "Aspen-Pitkin County", city: "Aspen", state: "CO", elevation: 7820 },
-  { icao: "KEGE", name: "Eagle County Regional", city: "Eagle", state: "CO", elevation: 6548 },
-  { icao: "KGJT", name: "Grand Junction Regional", city: "Grand Junction", state: "CO", elevation: 4858 },
-  { icao: "KAPA", name: "Centennial", city: "Denver", state: "CO", elevation: 5885 },
-  { icao: "KBJC", name: "Rocky Mountain Metropolitan", city: "Broomfield", state: "CO", elevation: 5673 },
-  { icao: "KFNL", name: "Northern Colorado Regional", city: "Fort Collins", state: "CO", elevation: 5016 },
-  { icao: "KGUC", name: "Gunnison-Crested Butte Regional", city: "Gunnison", state: "CO", elevation: 7680 },
-  { icao: "KTEX", name: "Telluride Regional", city: "Telluride", state: "CO", elevation: 9070 },
-  { icao: "KLMO", name: "Vance Brand", city: "Longmont", state: "CO", elevation: 5055 },
-  { icao: "7S3", name: "Stark's Twin Oaks Airpark", city: "Hillsboro", state: "OR", elevation: 200 },
-  { icao: "S39", name: "Prineville Airport", city: "Prineville", state: "OR", elevation: 3250 },
-  { icao: "S21", name: "Sunriver Airport", city: "Sunriver", state: "OR", elevation: 4164 },
-  { icao: "4S2", name: "Hood River Airport", city: "Hood River", state: "OR", elevation: 631 },
-  { icao: "S33", name: "Madras Municipal", city: "Madras", state: "OR", elevation: 3065 },
-  { icao: "KMFR", name: "Rogue Valley International", city: "Medford", state: "OR", elevation: 1335 },
-  { icao: "KRDM", name: "Redmond Municipal", city: "Redmond", state: "OR", elevation: 3080 },
-  { icao: "KEUG", name: "Mahlon Sweet Field", city: "Eugene", state: "OR", elevation: 374 },
-  { icao: "KBDN", name: "Bend Municipal", city: "Bend", state: "OR", elevation: 3460 },
-  { icao: "KSLE", name: "McNary Field", city: "Salem", state: "OR", elevation: 214 },
-  { icao: "KHIO", name: "Portland-Hillsboro", city: "Hillsboro", state: "OR", elevation: 208 },
-  { icao: "KTTD", name: "Portland-Troutdale", city: "Troutdale", state: "OR", elevation: 39 },
-  { icao: "U77", name: "Spanish Fork-Springville", city: "Spanish Fork", state: "UT", elevation: 4527 },
-  { icao: "KOGD", name: "Ogden-Hinckley", city: "Ogden", state: "UT", elevation: 4473 },
-  { icao: "KPVU", name: "Provo Municipal", city: "Provo", state: "UT", elevation: 4497 },
-  { icao: "KSGU", name: "St George Regional", city: "St George", state: "UT", elevation: 2941 },
-  { icao: "KCNY", name: "Moab Canyonlands", city: "Moab", state: "UT", elevation: 4557 },
-  { icao: "KBTM", name: "Bert Mooney", city: "Butte", state: "MT", elevation: 5550 },
-  { icao: "KBZN", name: "Bozeman Yellowstone International", city: "Bozeman", state: "MT", elevation: 4473 },
-  { icao: "KGPI", name: "Glacier Park International", city: "Kalispell", state: "MT", elevation: 2977 },
-  { icao: "KMSO", name: "Missoula Montana", city: "Missoula", state: "MT", elevation: 3206 },
-  { icao: "KHLN", name: "Helena Regional", city: "Helena", state: "MT", elevation: 3877 },
-  { icao: "KGTF", name: "Great Falls International", city: "Great Falls", state: "MT", elevation: 3680 },
-  { icao: "KBIL", name: "Billings Logan International", city: "Billings", state: "MT", elevation: 3652 },
-  { icao: "KSUN", name: "Friedman Memorial", city: "Hailey", state: "ID", elevation: 5320 },
-  { icao: "KTWF", name: "Magic Valley Regional", city: "Twin Falls", state: "ID", elevation: 4154 },
-  { icao: "KLWS", name: "Lewiston-Nez Perce County", city: "Lewiston", state: "ID", elevation: 1442 },
-  { icao: "KIDA", name: "Idaho Falls Regional", city: "Idaho Falls", state: "ID", elevation: 4744 },
-  { icao: "KPIH", name: "Pocatello Regional", city: "Pocatello", state: "ID", elevation: 4452 },
-  { icao: "KCOE", name: "Coeur d'Alene Airport", city: "Coeur d'Alene", state: "ID", elevation: 2320 },
-  { icao: "KJAC", name: "Jackson Hole", city: "Jackson", state: "WY", elevation: 6451 },
-  { icao: "KCPR", name: "Casper-Natrona County", city: "Casper", state: "WY", elevation: 5350 },
-  { icao: "KCYS", name: "Cheyenne Regional", city: "Cheyenne", state: "WY", elevation: 6159 },
-  { icao: "KRKS", name: "Rock Springs-Sweetwater", city: "Rock Springs", state: "WY", elevation: 6764 },
-  { icao: "KCOD", name: "Yellowstone Regional", city: "Cody", state: "WY", elevation: 5102 },
-  { icao: "KDCA", name: "Ronald Reagan Washington National", city: "Washington", state: "DC", elevation: 15 },
-  { icao: "KIAD", name: "Washington Dulles International", city: "Washington", state: "DC", elevation: 313 },
-];
+// Parse CSV and load airports
+function parseAirportsCSV(text) {
+  const lines = text.trim().split('\n');
+  const airports = [];
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    // Parse CSV with quoted fields
+    const match = line.match(/^"([^"]+)","([^"]+)",([^,]*),("([^"]*)")?/);
+    if (match) {
+      const elevation = parseInt(match[3], 10);
+      if (!isNaN(elevation)) {
+        airports.push({
+          icao: match[1],
+          name: match[2],
+          elevation: elevation,
+          city: match[5] || match[4]?.replace(/"/g, '') || ''
+        });
+      }
+    }
+  }
+  return airports;
+}
+
+// Parse runways CSV and create lookup by ident
+function parseRunwaysCSV(text) {
+  const lines = text.trim().split('\n');
+  const runways = {};
+
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i];
+    const match = line.match(/^"([^"]+)",(\d+),"([^"]*)"/);
+    if (match) {
+      const ident = match[1];
+      const length = parseInt(match[2], 10);
+      const surface = match[3];
+
+      if (!runways[ident]) {
+        runways[ident] = [];
+      }
+      runways[ident].push({ length, surface });
+    }
+  }
+
+  // Sort each airport's runways by length (longest first)
+  for (const ident in runways) {
+    runways[ident].sort((a, b) => b.length - a.length);
+  }
+
+  return runways;
+}
 
 // Fuzzy search function
 function fuzzySearch(query, airports) {
-  if (!query || query.length < 2) return [];
+  if (!query || query.length < 2 || !airports.length) return [];
   const q = query.toLowerCase();
 
   return airports
     .map(airport => {
       const icaoMatch = airport.icao.toLowerCase().includes(q);
       const nameMatch = airport.name.toLowerCase().includes(q);
-      const cityMatch = airport.city.toLowerCase().includes(q);
-      const stateMatch = airport.state.toLowerCase() === q;
+      const cityMatch = airport.city?.toLowerCase().includes(q);
 
       // Score based on match quality
       let score = 0;
       if (airport.icao.toLowerCase() === q) score = 100;
       else if (airport.icao.toLowerCase().startsWith(q)) score = 90;
       else if (icaoMatch) score = 70;
-      else if (airport.city.toLowerCase().startsWith(q)) score = 60;
+      else if (airport.city?.toLowerCase().startsWith(q)) score = 60;
       else if (nameMatch) score = 50;
       else if (cityMatch) score = 40;
-      else if (stateMatch) score = 30;
 
       return { ...airport, score };
     })
     .filter(a => a.score > 0)
     .sort((a, b) => b.score - a.score)
-    .slice(0, 8);
+    .slice(0, 10);
 }
 
 export default function PA20PerformanceCalculator() {
+  const [airports, setAirports] = useState([]);
+  const [runways, setRunways] = useState({});
   const [airportSearch, setAirportSearch] = useState('');
   const [showAirportDropdown, setShowAirportDropdown] = useState(false);
   const [selectedAirport, setSelectedAirport] = useState(null);
+  const [selectedRunway, setSelectedRunway] = useState(null);
   const searchRef = useRef(null);
+
+  // Load airports and runways from CSV on mount
+  useEffect(() => {
+    fetch('/airports.csv')
+      .then(res => res.text())
+      .then(text => setAirports(parseAirportsCSV(text)))
+      .catch(err => console.error('Failed to load airports:', err));
+
+    fetch('/us-runways.csv')
+      .then(res => res.text())
+      .then(text => setRunways(parseRunwaysCSV(text)))
+      .catch(err => console.error('Failed to load runways:', err));
+  }, []);
 
   const [inputs, setInputs] = useState({
     fieldElevation: 0,
@@ -150,8 +147,8 @@ export default function PA20PerformanceCalculator() {
 
   // Airport search results
   const airportResults = useMemo(() =>
-    fuzzySearch(airportSearch, AIRPORTS),
-    [airportSearch]
+    fuzzySearch(airportSearch, airports),
+    [airportSearch, airports]
   );
 
   // Handle click outside to close dropdown
@@ -174,7 +171,28 @@ export default function PA20PerformanceCalculator() {
   const selectAirport = (airport) => {
     setSelectedAirport(airport);
     setAirportSearch(`${airport.icao} - ${airport.name}`);
-    setInputs(prev => ({ ...prev, fieldElevation: airport.elevation }));
+
+    // Look up runways for this airport
+    const airportRunways = runways[airport.icao] || [];
+    const longestRunway = airportRunways[0];
+
+    // Map surface types to our dropdown values
+    const mapSurface = (surface) => {
+      if (!surface) return 'paved';
+      const s = surface.toUpperCase();
+      if (s.includes('ASPH') || s.includes('CON') || s.includes('PEM')) return 'paved';
+      if (s.includes('TURF') || s.includes('GRASS') || s.includes('GRS')) return 'grass_dry';
+      if (s.includes('GRVL') || s.includes('GVL') || s.includes('GRAVEL')) return 'paved';
+      return 'paved';
+    };
+
+    setSelectedRunway(longestRunway || null);
+    setInputs(prev => ({
+      ...prev,
+      fieldElevation: airport.elevation,
+      actualRunwayLength: longestRunway?.length || prev.actualRunwayLength,
+      runwaySurface: longestRunway ? mapSurface(longestRunway.surface) : prev.runwaySurface
+    }));
     setShowAirportDropdown(false);
   };
 
@@ -370,7 +388,7 @@ export default function PA20PerformanceCalculator() {
                   >
                     <span className="font-mono font-semibold text-sky-600">{airport.icao}</span>
                     <span className="text-stone-600 ml-2">{airport.name}</span>
-                    <span className="text-stone-400 text-sm ml-2">{airport.city}, {airport.state}</span>
+                    <span className="text-stone-400 text-sm ml-2">{airport.city}</span>
                     <span className="float-right text-stone-500 text-sm">{airport.elevation.toLocaleString()} ft</span>
                   </button>
                 ))}
@@ -378,9 +396,46 @@ export default function PA20PerformanceCalculator() {
             )}
           </div>
           {selectedAirport && (
-            <p className="mt-2 text-sm text-stone-500">
-              Field elevation: <span className="font-semibold text-stone-700">{selectedAirport.elevation.toLocaleString()} ft MSL</span>
-            </p>
+            <div className="mt-3 flex items-center gap-4 text-sm">
+              <span className="text-stone-500">
+                Elevation: <span className="font-semibold text-stone-700">{selectedAirport.elevation.toLocaleString()} ft</span>
+              </span>
+              {runways[selectedAirport.icao]?.length > 1 && (
+                <select
+                  className="px-2 py-1 border border-stone-300 rounded-lg text-sm bg-white"
+                  value={selectedRunway?.length || ''}
+                  onChange={(e) => {
+                    const rwy = runways[selectedAirport.icao].find(r => r.length === parseInt(e.target.value));
+                    if (rwy) {
+                      setSelectedRunway(rwy);
+                      const mapSurface = (surface) => {
+                        if (!surface) return 'paved';
+                        const s = surface.toUpperCase();
+                        if (s.includes('ASPH') || s.includes('CON') || s.includes('PEM')) return 'paved';
+                        if (s.includes('TURF') || s.includes('GRASS') || s.includes('GRS')) return 'grass_dry';
+                        return 'paved';
+                      };
+                      setInputs(prev => ({
+                        ...prev,
+                        actualRunwayLength: rwy.length,
+                        runwaySurface: mapSurface(rwy.surface)
+                      }));
+                    }
+                  }}
+                >
+                  {runways[selectedAirport.icao].map((rwy, i) => (
+                    <option key={i} value={rwy.length}>
+                      {rwy.length.toLocaleString()} ft ({rwy.surface})
+                    </option>
+                  ))}
+                </select>
+              )}
+              {runways[selectedAirport.icao]?.length === 1 && (
+                <span className="text-stone-500">
+                  Runway: <span className="font-semibold text-stone-700">{runways[selectedAirport.icao][0].length.toLocaleString()} ft ({runways[selectedAirport.icao][0].surface})</span>
+                </span>
+              )}
+            </div>
           )}
         </section>
 
