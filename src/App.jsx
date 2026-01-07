@@ -91,12 +91,12 @@ export default function PA20PerformanceCalculator() {
 
   // Load airports and runways from CSV on mount
   useEffect(() => {
-    fetch('/airports.csv')
+    fetch(`${import.meta.env.BASE_URL}airports.csv`)
       .then(res => res.text())
       .then(text => setAirports(parseAirportsCSV(text)))
       .catch(err => console.error('Failed to load airports:', err));
 
-    fetch('/us-runways.csv')
+    fetch(`${import.meta.env.BASE_URL}us-runways.csv`)
       .then(res => res.text())
       .then(text => setRunways(parseRunwaysCSV(text)))
       .catch(err => console.error('Failed to load runways:', err));
